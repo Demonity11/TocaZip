@@ -4,7 +4,7 @@ import java.util.Locale
 
 /**
  * In-app translations (same keys/approach as desktop/i18n.py).
- * tr("key", "name" to value) -> text in the current language with {name} filled in.
+ * Usage: tr(chave, "name" to value) returns the text in the current language with {name} filled in.
  */
 object I18n {
     val IDIOMAS: LinkedHashMap<String, String> = linkedMapOf("en" to "English", "pt" to "Português")
