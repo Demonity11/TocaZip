@@ -65,7 +65,7 @@ jobs:
         run: python -m pip install --upgrade pip -r desktop/requirements-dev.txt
       - name: Build portable package
         run: python desktop/build.py --version "${{ env.VERSION }}"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: desktop-${{ matrix.name }}
           path: ${{ matrix.pattern }}
@@ -112,7 +112,7 @@ jobs:
             cp "$f" "out/TocaZip-$v-android-$abi.apk"
           done
           ls -lh out
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: android
           path: out/*.apk
@@ -125,7 +125,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v7
         with:
           path: files
           merge-multiple: true
