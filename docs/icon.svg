@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FF4650"/>
+      <stop offset="1" stop-color="#BE1E78"/>
+    </linearGradient>
+  </defs>
+  <rect x="40" y="40" width="944" height="944" rx="220" fill="url(#g)"/>
+  <g fill="#fff">
+    <ellipse cx="360" cy="690" rx="110" ry="90"/>
+    <ellipse cx="670" cy="630" rx="110" ry="90"/>
+    <rect x="420" y="260" width="50" height="430"/>
+    <rect x="730" y="200" width="50" height="430"/>
+    <polygon points="420,260 780,200 780,300 420,360"/>
+  </g>
+  <g fill="#fff" fill-opacity="0.8">
+    <rect x="110" y="130" width="50" height="40" rx="10"/><rect x="150" y="200" width="50" height="40" rx="10"/>
+    <rect x="110" y="270" width="50" height="40" rx="10"/><rect x="150" y="340" width="50" height="40" rx="10"/>
+    <rect x="110" y="410" width="50" height="40" rx="10"/><rect x="150" y="480" width="50" height="40" rx="10"/>
+    <rect x="110" y="550" width="50" height="40" rx="10"/><rect x="150" y="620" width="50" height="40" rx="10"/>
+    <rect x="110" y="690" width="50" height="40" rx="10"/><rect x="150" y="760" width="50" height="40" rx="10"/>
+    <rect x="110" y="830" width="50" height="40" rx="10"/>
+  </g>
+</svg>

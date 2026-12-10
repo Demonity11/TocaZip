@@ -1,0 +1,165 @@
+# Publishes a GitHub Release with Windows, Linux and Android builds.
+# Triggers (any of them):
+#   - edit the VERSION file on main (e.g. 1.0.0 -> 1.1.0) and push
+#   - push a tag like v1.2.3
+#   - Actions tab -> Release -> Run workflow
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 1.0.0 (empty = use the VERSION file)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: v
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then v="${{ github.event.inputs.version }}"
+          elif [ "${{ github.ref_type }}" = "tag" ]; then v="${{ github.ref_name }}"
+          else v="$(tr -d '[:space:]' < VERSION)"; fi
+          v="${v#v}"
+          echo "Releasing version $v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    name: ${{ matrix.name }}
+    needs: version
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            pattern: desktop/dist/*.zip
+          - name: Linux
+            os: ubuntu-22.04 # older glibc = works on more distros
+            pattern: desktop/dist/*.tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip -r desktop/requirements-dev.txt
+      - name: Build portable package
+        run: python desktop/build.py --version "${{ env.VERSION }}"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: desktop-${{ matrix.name }}
+          path: ${{ matrix.pattern }}
+
+  android:
+    name: Android
+    needs: version
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: "8.14.3"
+      - name: Load signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/tocazip.jks"
+            echo "TOCAZIP_KEYSTORE=$RUNNER_TEMP/tocazip.jks" >> "$GITHUB_ENV"
+          else
+            echo "::error::Secret ANDROID_KEYSTORE_BASE64 is missing. Add the 4 signing secrets (see README > Releases) and run the release again."
+            exit 1
+          fi
+      - name: Build APKs
+        env:
+          TOCAZIP_VERSION: ${{ env.VERSION }}
+          TOCAZIP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          TOCAZIP_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          TOCAZIP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle -p android testReleaseUnitTest assembleRelease --stacktrace
+      - name: Rename APKs
+        run: |
+          v="${VERSION#v}"
+          mkdir -p out
+          for f in android/app/build/outputs/apk/release/*.apk; do
+            abi=$(basename "$f" .apk | sed -e 's/^app-//' -e 's/-release$//')
+            cp "$f" "out/TocaZip-$v-android-$abi.apk"
+          done
+          ls -lh out
+      - uses: actions/upload-artifact@v5
+        with:
+          name: android
+          path: out/*.apk
+
+  publish:
+    name: Publish release
+    needs: [version, desktop, android]
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v6
+        with:
+          path: files
+          merge-multiple: true
+      - name: Release notes from CHANGELOG.md
+        run: |
+          v="${VERSION#v}"
+          python3 - "$v" <<'PY'
+          import re, sys
+          v = sys.argv[1]
+          log = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(rf"^## \[{re.escape(v)}\][^\n]*\n(.*?)(?=^## \[|\Z)", log, re.S | re.M)
+          notes = m.group(1).strip() if m else "See CHANGELOG.md."
+          notes += f"""
+
+          ## Downloads
+
+          | Platform | File |
+          |---|---|
+          | **Windows 10/11** (64-bit) | `TocaZip-{v}-windows-x64.zip` — extract and run `TocaZip.exe` |
+          | **Linux** (64-bit) | `TocaZip-{v}-linux-x64.tar.gz` — extract and run `./TocaZip` |
+          | **Android 7+** (most phones) | `TocaZip-{v}-android-arm64-v8a.apk` |
+          | Android (older 32-bit phones) | `TocaZip-{v}-android-armeabi-v7a.apk` |
+          | Android (any device, larger) | `TocaZip-{v}-android-universal.apk` |
+
+          See the [README](${{ github.server_url }}/${{ github.repository }}#installation) for step-by-step instructions.
+          """
+          open("notes.md", "w", encoding="utf-8").write("\n".join(l.removeprefix("          ") for l in notes.splitlines()))
+          PY
+          ls -lh files
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: TocaZip ${{ env.VERSION }}
+          body_path: notes.md
+          make_latest: true
+          files: files/*

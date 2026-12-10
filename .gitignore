@@ -1,0 +1,29 @@
+# Python / desktop
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+desktop/build/
+desktop/dist/
+desktop/cache/
+desktop/*.spec
+desktop/versao_ytdlp.txt
+desktop/tocazip.ico
+desktop/versao_app.txt
+desktop/atualizacoes/
+desktop/tocazip_config.json
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/*.keystore
+android/app/*.jks
+.idea/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
