@@ -20,8 +20,11 @@ class Baixador(
     private val ctx: Context,
     private val cfg: Configuracao,
     private val ev: Eventos,
+    /** Updates yt-dlp; returns true if a newer version was installed. */
+    private val atualizarYtdlp: () -> Boolean = { false },
 ) {
     @Volatile private var cancelou = false
+    private var jaTentouAtualizar = false
     @Volatile private var processoAtual: String? = null
 
     private data class Entrada(val id: String?, val titulo: String?, val url: String)
@@ -135,6 +138,34 @@ class Baixador(
         return titulo to novos
     }
 
+    /** Errors that usually mean "this yt-dlp is outdated for YouTube". */
+    private fun pareceBloqueio(mensagem: String?): Boolean {
+        val t = traduzirErro(mensagem)
+        return t == tr("err.403") || t == tr("err.bot") || t == tr("err.js") || t == tr("err.format")
+    }
+
+    /**
+     * Downloads one song; if YouTube blocks it, updates yt-dlp once per run and
+     * tries again, so the user does not have to find the "Update" button.
+     */
+    private fun baixarComNovaTentativa(url: String, tmp: File, prefixo: String): Pair<String?, List<File>> {
+        try {
+            return baixarUma(url, tmp, prefixo)
+        } catch (e: Cancelado) {
+            throw e
+        } catch (e: Exception) {
+            if (jaTentouAtualizar || !pareceBloqueio(e.message)) throw e
+            jaTentouAtualizar = true
+            ev.log(tr("dl.blocked_updating"), NivelLog.AVISO)
+            ev.status(tr("dl.blocked_updating"))
+            ev.progressoItem(0f, tr("dl.preparing"))
+            if (!atualizarYtdlp()) throw e
+            checar()
+            ev.log(tr("dl.retrying"))
+            return baixarUma(url, tmp, prefixo)
+        }
+    }
+
     // ------------------------------------------------------------------
     // Execução principal
     // ------------------------------------------------------------------
@@ -236,7 +267,7 @@ class Baixador(
 
             val prefixo = if (cfg.numerar) "${i.toString().padStart(digitos, '0')} - " else ""
             val (tituloReal, novos) = try {
-                baixarUma(ent.url, tmp, prefixo)
+                baixarComNovaTentativa(ent.url, tmp, prefixo)
             } catch (e: Cancelado) {
                 throw e
             } catch (e: Exception) {
@@ -323,7 +354,7 @@ class Baixador(
         ev.progressoItem(0f, tr("dl.preparing"))
         ev.log(tr("dl.querying_song"))
         val (titulo, novos) = try {
-            baixarUma(cfg.url, tmp, "")
+            baixarComNovaTentativa(cfg.url, tmp, "")
         } catch (e: Cancelado) {
             throw e
         } catch (e: Exception) {

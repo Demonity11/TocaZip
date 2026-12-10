@@ -200,8 +200,8 @@ class TelaViewModel(app: Application) : AndroidViewModel(app) {
                     Motor.log(tr("log.update_done", "v" to versao), NivelLog.OK)
                     aviso = Aviso(tr("ui.update.title"), tr("ui.update_done", "v" to versao))
                 } else {
-                    Motor.log(tr("log.update_latest", "v" to versao), NivelLog.OK)
-                    aviso = Aviso(tr("ui.update.title"), tr("ui.update_latest", "v" to versao))
+                    Motor.log(tr("log.update_latest", "v" to Motor.rotuloVersao(versao)), NivelLog.OK)
+                    aviso = Aviso(tr("ui.update.title"), tr("ui.update_latest", "v" to Motor.rotuloVersao(versao)))
                 }
             } catch (e: Exception) {
                 val msg = traduzirErro(e.message)

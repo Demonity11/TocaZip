@@ -44,6 +44,11 @@ class Preferencias(ctx: Context) {
         get() = sp.getString("pasta_uri", null)
         set(v) = sp.edit().putString("pasta_uri", v).apply()
 
+    /** Last successful yt-dlp update check (epoch millis). */
+    var ultimaAtualizacao: Long
+        get() = sp.getLong("ultima_atualizacao", 0L)
+        set(v) = sp.edit().putLong("ultima_atualizacao", v).apply()
+
     var baixarAoCompartilhar: Boolean
         get() = sp.getBoolean("baixar_ao_compartilhar", false)
         set(v) = sp.edit().putBoolean("baixar_ao_compartilhar", v).apply()

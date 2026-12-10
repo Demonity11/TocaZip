@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-10
+
+### Fixed
+- **Android: downloads failing with "error 403".** The app kept the old yt-dlp that comes inside the library, which YouTube blocks. Now it checks for a new yt-dlp automatically when it opens (at most every 12 hours), and if YouTube blocks a song during a download it updates yt-dlp and tries again on its own.
+- **Android: the app could close by itself after cancelling or after errors.** Cancelling no longer runs on the screen's thread, and unexpected errors during a download are caught instead of closing the app.
+- Android: the yt-dlp version showed "?" before the first update; it now shows "built-in".
+
+### Added
+- Android: if the app ever closes unexpectedly, the error details are shown on the next start, with a **Copy** button to send them in a bug report.
+
 ## [1.0.0] - 2026-12-10
 
 First public release.

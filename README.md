@@ -88,13 +88,14 @@ If a song fails, the log shows why and the rest keep downloading. A summary at t
 
 | Message | What to do |
 |---|---|
-| *HTTP Error 403* / *"confirm you're not a bot"* | Click **Update yt-dlp** (on desktop, reopen the app afterwards). YouTube changes often. |
+| *HTTP Error 403* / *"confirm you're not a bot"* | Click **Update yt-dlp** (on desktop, reopen the app afterwards). YouTube changes often. On Android this happens automatically: the app updates yt-dlp when it opens and retries blocked songs. |
 | *Error 429 (too many requests)* | Wait a few minutes and try again. |
 | *The playlist does not exist or is private* | The playlist must be **Public** or **Unlisted**. "Watch later", "Liked videos" and automatic "Mix" lists cannot be downloaded. |
 | *Age-restricted / members-only video* | These videos require a YouTube login, which TocaZip does not use. |
 | Windows: SmartScreen blocks the app | **More info → Run anyway** (the app is not code-signed). |
 | Android: the download stops when the screen is off | Settings → Apps → TocaZip → Battery → **Unrestricted**. Some brands, like Xiaomi and Samsung, are aggressive here. |
 | Android: no progress notification | Allow notifications for TocaZip. Downloads work without it. |
+| Android: the app closed by itself | Open it again: a window shows the error details. Tap **Copy** and paste them in an [issue](https://github.com/Demonity11/TocaZip/issues/new/choose). |
 
 Still stuck? [Open an issue](https://github.com/Demonity11/TocaZip/issues/new/choose) and paste the lines from the app's **Log** box.
 
@@ -210,11 +211,12 @@ Se uma música falhar (vídeo privado, removido, bloqueado no país…), o motiv
 
 | Mensagem | O que fazer |
 |---|---|
-| *Erro 403* / *"verificação anti-robô"* | Clique em **Atualizar yt-dlp** (no PC, reabra o programa depois) |
+| *Erro 403* / *"verificação anti-robô"* | Clique em **Atualizar yt-dlp** (no PC, reabra o programa depois). No Android isso é automático: o app atualiza o yt-dlp ao abrir e tenta de novo as músicas bloqueadas |
 | *Erro 429* | Espere alguns minutos e tente de novo |
 | *A playlist não existe ou é privada* | A playlist precisa estar como **Pública** ou **Não listada**. "Assistir mais tarde", "Vídeos curtidos" e "Mix" automáticos não podem ser baixados |
 | Windows: SmartScreen bloqueia | **Mais informações → Executar assim mesmo** |
 | Android: o download para com a tela apagada | Configurações → Apps → TocaZip → Bateria → **Sem restrições** |
+| Android: o app fechou sozinho | Abra de novo: uma janela mostra os detalhes do erro. Toque em **Copiar** e cole numa [issue](https://github.com/Demonity11/TocaZip/issues/new/choose) |
 
 ### Como compilar (build)
 

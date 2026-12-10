@@ -21,6 +21,7 @@ import com.tocazip.app.nucleo.EstadoDownload
 import com.tocazip.app.nucleo.Fim
 import com.tocazip.app.nucleo.Motor
 import com.tocazip.app.nucleo.tr
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,7 +46,13 @@ class ServicoDownload : Service() {
         }
     }
 
-    private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Last line of defence: an unexpected error in the download must not close the app
+    private val protecao = CoroutineExceptionHandler { _, erro ->
+        Motor.log(tr("log.error", "msg" to (erro.message ?: erro.toString())), com.tocazip.app.nucleo.NivelLog.ERRO)
+        emAndamento = false
+        runCatching { pararServico() }
+    }
+    private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.IO + protecao)
     private var trava: PowerManager.WakeLock? = null
     private var ultimaAtualizacao = 0L
     @Volatile private var emAndamento = false

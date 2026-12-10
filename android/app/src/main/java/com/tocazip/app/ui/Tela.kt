@@ -142,6 +142,9 @@ fun Raiz(vm: TelaViewModel) {
             )
         }
 
+        val falha by Motor.relatorioFalha.collectAsStateWithLifecycle()
+        falha?.let { relatorio -> DialogoFalha(relatorio, ctx) }
+
         when (val f = fim) {
             is Fim.Erro -> AlertDialog(
                 onDismissRequest = Motor::consumirFim,
@@ -203,6 +206,32 @@ private fun DialogoConcluido(r: Resultado, ctx: Context) {
                     }) { Text(tr("ui.open")) }
                 }
             }
+        },
+    )
+}
+
+/** Shown once after a crash: the error details, selectable and copyable. */
+@Composable
+private fun DialogoFalha(relatorio: String, ctx: Context) {
+    val clipboard = LocalClipboardManager.current
+    AlertDialog(
+        onDismissRequest = Motor::consumirRelatorioFalha,
+        title = { Text(tr("ui.crash.title")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(tr("ui.crash"))
+                Spacer(Modifier.height(8.dp))
+                SelectionContainer {
+                    Text(relatorio.take(6000), fontFamily = FontFamily.Monospace, fontSize = 10.sp)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = Motor::consumirRelatorioFalha) { Text(tr("ui.ok")) } },
+        dismissButton = {
+            TextButton(onClick = {
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(relatorio))
+                Toast.makeText(ctx, tr("ui.copied"), Toast.LENGTH_SHORT).show()
+            }) { Text(tr("ui.copy")) }
         },
     )
 }
@@ -428,7 +457,7 @@ private fun Tela(vm: TelaViewModel, aoEscolherPasta: () -> Unit, aoBaixar: () ->
             Registro()
 
             TextButton(onClick = vm::atualizarYtdlp, enabled = pronto && livre && !vm.atualizando) {
-                Text(if (vm.atualizando) tr("ui.updating") else tr("ui.update", "v" to versao.ifBlank { "?" }))
+                Text(if (vm.atualizando) tr("ui.updating") else tr("ui.update", "v" to Motor.rotuloVersao(versao)))
             }
         }
     }
