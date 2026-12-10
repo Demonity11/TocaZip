@@ -41,6 +41,25 @@ const val QUALIDADE_PADRAO = "192"
 
 fun rotuloQualidade(kbps: String): String = tr("q.$kbps")
 
+/** Tuning: reference pitch of the note A4. 440 Hz is the standard (no change). */
+const val AFINACAO_PADRAO = 440
+val AFINACOES: List<Int> = listOf(432, 435, 438, 440, 442, 444, 446)
+
+fun rotuloAfinacao(hz: Int): String = if (hz == AFINACAO_PADRAO) tr("tune.default") else "$hz Hz"
+
+/**
+ * ffmpeg filter that re-tunes from A=440 Hz to A=hz keeping the speed: resample to a
+ * known rate, change the playback rate (pitch and speed), undo the speed with atempo.
+ * Same formula as desktop/nucleo.py.
+ */
+fun filtroAfinacao(hz: Int): String? {
+    if (hz == AFINACAO_PADRAO) return null
+    val base = 48000
+    val taxa = Math.round(base * hz / AFINACAO_PADRAO.toDouble()).toInt()
+    return "aresample=$base,asetrate=$taxa,aresample=$base,atempo=" +
+        String.format(java.util.Locale.US, "%.6f", base.toDouble() / taxa)
+}
+
 enum class TipoLink { VIDEO, PLAYLIST }
 
 data class Link(val tipo: TipoLink, val url: String)
@@ -55,6 +74,7 @@ data class Configuracao(
     val numerar: Boolean = true,
     val manterArquivos: Boolean = false,
     val pastaUri: String? = null,         // null = Download/TocaZip
+    val afinacao: Int = AFINACAO_PADRAO,  // A4 in Hz; needs conversion (ignored for ORIGINAL)
 )
 
 enum class NivelLog { INFO, OK, AVISO, ERRO }

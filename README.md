@@ -26,9 +26,11 @@
   - **Single song**: paste a song link and the audio file is saved straight to your folder.
   - **Multiple links**: paste many links, songs and/or playlists, one per line, and get a single `.zip` with the name you choose. Duplicates are skipped.
 - **Formats**: mp3, m4a, opus, flac, wav, or the original audio. You can choose the bitrate, and title, artist and cover art are embedded.
+- **Tuning**: re-tune songs from the standard A = 440 Hz to 432, 435, 438, 442, 444 or 446 Hz to play along with your instrument. The pitch changes, the speed stays the same.
 - **Track numbering** (`01 - `, `02 - `…) and an optional folder with the loose files next to the `.zip`.
 - **Clear error messages**: private, removed, age-restricted or region-blocked videos are explained, and a failed song never stops the others.
 - **Update yt-dlp** button: when YouTube changes something, one click fixes most errors.
+- **Update notifications**: when a new TocaZip is released, the app tells you. On Android it downloads and installs the update for you.
 - **English and Portuguese**: switch at any time inside the app.
 - **Desktop**: a fully portable folder. No installation needed, ffmpeg and Deno are included, and settings are stored next to the program.
 - **Android**:
@@ -81,6 +83,10 @@ If a song fails, the log shows why and the rest keep downloading. A summary at t
 **On Android**, it is even easier. In the YouTube app, tap **Share → TocaZip**: the link is placed in the right mode automatically. If *"start downloading right away"* is ticked in Options, it downloads with no extra taps.
 
 **Language**: use the *Language* selector (top right on desktop, `EN/PT` in the top bar on Android).
+
+**Tuning**: in Options, pick the A4 reference (440 Hz is the standard and leaves the song untouched). It works with every format except *original*, because the audio has to be converted.
+
+**Updates**: TocaZip checks for a new version each time it opens. On Android, tap **Update** in the dialog: the right APK for your phone is downloaded and the installer opens. The first time, Android asks you to allow TocaZip to install apps. On desktop, it opens the download page. You can turn this off in Options.
 
 **Existing files are never overwritten**: a new file with the same name becomes `name (2)`. On desktop, TocaZip asks before replacing a `.zip` whose name you typed.
 
@@ -200,6 +206,13 @@ tar -xzf TocaZip-<versão>-linux-x64.tar.gz
 1. Escolha o modo: **Playlist** (gera um `.zip`), **Uma música** (salva o arquivo de áudio direto) ou **Vários links** (um por linha, músicas e/ou playlists, num `.zip` com o nome que você escolher; repetidos são ignorados).
 2. Cole o link, ou os links, com o botão **Colar**.
 3. Escolha a pasta, o formato (mp3, m4a, opus, flac, wav ou original) e a qualidade, e clique em **Baixar**.
+
+**Afinação:** em Opções, escolha a referência do Lá: 432, 435, 438, 442, 444 ou 446 Hz. O padrão, 440 Hz, deixa a música como está. O tom muda e a velocidade não, o que serve para acompanhar um instrumento afinado diferente. A opção funciona em todos os formatos, menos no *original*, porque o áudio precisa ser convertido.
+
+**Atualizações do app:** ao abrir, o TocaZip verifica se saiu uma versão nova.
+- **Android:** toque em **Atualizar** e o app baixa o APK certo para o seu celular e abre o instalador. Na primeira vez, o Android pede para permitir que o TocaZip instale apps.
+- **PC:** ele oferece abrir a página de download.
+- Dá para desligar essa verificação em Opções.
 
 Se uma música falhar (vídeo privado, removido, bloqueado no país…), o motivo aparece no registro e as outras continuam.
 

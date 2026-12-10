@@ -1,6 +1,9 @@
 package com.tocazip.app
 
+import com.tocazip.app.nucleo.AFINACAO_PADRAO
+import com.tocazip.app.nucleo.Atualizador
 import com.tocazip.app.nucleo.ErroValidacao
+import com.tocazip.app.nucleo.filtroAfinacao
 import com.tocazip.app.nucleo.I18n
 import com.tocazip.app.nucleo.Link
 import com.tocazip.app.nucleo.Modo
@@ -16,6 +19,8 @@ import com.tocazip.app.nucleo.validarUrlPlaylist
 import com.tocazip.app.nucleo.validarUrlVideo
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -103,5 +108,36 @@ class NucleoTest {
         listOf("320", "256", "192", "128").forEach { usadas += "q.$it" }
         val faltando = usadas - I18n.TEXTOS.getValue("en").keys
         assertTrue("chaves usadas mas não definidas: $faltando", faltando.isEmpty())
+    }
+
+    @Test fun tuningFilterKeepsSpeed() {
+        assertNull(filtroAfinacao(AFINACAO_PADRAO))
+        val filtro = filtroAfinacao(432)!!
+        // Same output as desktop/nucleo.py (both builds must sound the same)
+        assertEquals("aresample=48000,asetrate=47127,aresample=48000,atempo=1.018524", filtro)
+        val taxa = Regex("asetrate=(\\d+)").find(filtro)!!.groupValues[1].toDouble()
+        val tempo = Regex("atempo=([\\d.]+)").find(filtro)!!.groupValues[1].toDouble()
+        assertTrue(kotlin.math.abs(taxa / 48000 * tempo - 1) < 1e-5)
+    }
+
+    @Test fun versionComparison() {
+        assertTrue(Atualizador.maisNova("v1.1.0", "1.0.1"))
+        assertTrue(Atualizador.maisNova("v1.10.0", "1.9.9"))
+        assertFalse(Atualizador.maisNova("v1.0.1", "1.0.1"))
+        assertFalse(Atualizador.maisNova("v1.0.0", "1.0.1"))
+        assertFalse(Atualizador.maisNova("", "1.0.0"))
+    }
+
+    @Test fun picksTheApkForThisPhone() {
+        val assets = listOf(
+            "TocaZip-1.1.0-windows-x64.zip" to "w",
+            "TocaZip-1.1.0-android-armeabi-v7a.apk" to "v7",
+            "TocaZip-1.1.0-android-arm64-v8a.apk" to "v8",
+            "TocaZip-1.1.0-android-universal.apk" to "uni",
+        )
+        assertEquals("v8", Atualizador.escolherApk(assets, listOf("arm64-v8a", "armeabi-v7a")))
+        assertEquals("v7", Atualizador.escolherApk(assets, listOf("armeabi-v7a")))
+        assertEquals("uni", Atualizador.escolherApk(assets, listOf("riscv64")))
+        assertNull(Atualizador.escolherApk(assets.take(1), listOf("arm64-v8a")))
     }
 }

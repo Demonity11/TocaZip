@@ -11,6 +11,7 @@ import nucleo as n  # noqa: E402
 @pytest.fixture
 def app(tmp_path, monkeypatch):
     monkeypatch.setattr(n, "ARQUIVO_CONFIG", str(tmp_path / "config.json"))
+    monkeypatch.setattr(n, "verificar_nova_versao", lambda *a, **k: None)  # no network in tests
     import tocazip
     try:
         janela = tocazip.App()
@@ -19,6 +20,19 @@ def app(tmp_path, monkeypatch):
     janela.withdraw()
     yield janela
     janela.destroy()
+
+
+def test_tuning_follows_the_format(app):
+    import nucleo as n
+    app.var_afinacao.set(n.rotulo_afinacao(432))
+    app._afinacao_escolhida()
+    assert app.afinacao == 432
+    app.var_formato.set(n.rotulo_formato("original"))
+    app._formato_escolhido()
+    assert str(app.cmb_afinacao.cget("state")) == "disabled"
+    app.var_formato.set(n.rotulo_formato("mp3"))
+    app._formato_escolhido()
+    assert str(app.cmb_afinacao.cget("state")) == "readonly"
 
 
 def test_every_mode_in_both_languages(app):

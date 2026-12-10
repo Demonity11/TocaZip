@@ -49,6 +49,14 @@ class Preferencias(ctx: Context) {
         get() = sp.getLong("ultima_atualizacao", 0L)
         set(v) = sp.edit().putLong("ultima_atualizacao", v).apply()
 
+    var afinacao: Int
+        get() = sp.getInt("afinacao", AFINACAO_PADRAO).takeIf { it in AFINACOES } ?: AFINACAO_PADRAO
+        set(v) = sp.edit().putInt("afinacao", v).apply()
+
+    var verificarVersoes: Boolean
+        get() = sp.getBoolean("verificar_versoes", true)
+        set(v) = sp.edit().putBoolean("verificar_versoes", v).apply()
+
     var baixarAoCompartilhar: Boolean
         get() = sp.getBoolean("baixar_ao_compartilhar", false)
         set(v) = sp.edit().putBoolean("baixar_ao_compartilhar", v).apply()

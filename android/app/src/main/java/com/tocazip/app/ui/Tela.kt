@@ -83,6 +83,8 @@ import com.tocazip.app.nucleo.NivelLog
 import com.tocazip.app.nucleo.QUALIDADES
 import com.tocazip.app.nucleo.Resultado
 import com.tocazip.app.nucleo.precisaPermissaoArmazenamento
+import com.tocazip.app.nucleo.AFINACOES
+import com.tocazip.app.nucleo.rotuloAfinacao
 import com.tocazip.app.nucleo.rotuloQualidade
 import com.tocazip.app.nucleo.tr
 
@@ -145,6 +147,8 @@ fun Raiz(vm: TelaViewModel) {
         val falha by Motor.relatorioFalha.collectAsStateWithLifecycle()
         falha?.let { relatorio -> DialogoFalha(relatorio, ctx) }
 
+        vm.novaVersao?.let { nova -> DialogoNovaVersao(vm, nova, ctx) }
+
         when (val f = fim) {
             is Fim.Erro -> AlertDialog(
                 onDismissRequest = Motor::consumirFim,
@@ -206,6 +210,38 @@ private fun DialogoConcluido(r: Resultado, ctx: Context) {
                     }) { Text(tr("ui.open")) }
                 }
             }
+        },
+    )
+}
+
+/** "TocaZip X is available": downloads the APK for this phone and opens the installer. */
+@Composable
+private fun DialogoNovaVersao(vm: TelaViewModel, nova: com.tocazip.app.nucleo.NovaVersao, ctx: Context) {
+    val progresso = vm.progressoAtualizacaoApp
+    AlertDialog(
+        onDismissRequest = vm::dispensarNovaVersao,
+        title = { Text(tr("app_upd.title", "v" to nova.versao)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(tr("app_upd.msg", "atual" to com.tocazip.app.nucleo.Atualizador.versaoInstalada(ctx)))
+                if (progresso != null) {
+                    Spacer(Modifier.height(12.dp))
+                    LinearProgressIndicator(progress = { progresso / 100f }, modifier = Modifier.fillMaxWidth())
+                    Text(tr("app_upd.downloading", "pct" to progresso), style = MaterialTheme.typography.bodySmall)
+                }
+                if (nova.notas.isNotBlank()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(nova.notas, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { vm.atualizarApp(ctx) }, enabled = progresso == null) {
+                Text(tr("app_upd.install"))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = vm::dispensarNovaVersao, enabled = progresso == null) { Text(tr("app_upd.later")) }
         },
     )
 }
@@ -407,7 +443,14 @@ private fun Tela(vm: TelaViewModel, aoEscolherPasta: () -> Unit, aoBaixar: () ->
                         ) { escolhido ->
                             QUALIDADES.firstOrNull { rotuloQualidade(it) == escolhido }?.let(vm::mudarQualidade)
                         }
+                        Seletor(
+                            tr("ui.tuning"), rotuloAfinacao(vm.afinacao), AFINACOES.map(::rotuloAfinacao),
+                            livre && vm.formato != Formato.ORIGINAL,
+                        ) { escolhido ->
+                            AFINACOES.firstOrNull { rotuloAfinacao(it) == escolhido }?.let(vm::mudarAfinacao)
+                        }
                     }
+                    Text(tr("ui.tuning_hint"), style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                     if (vm.modo != Modo.INDIVIDUAL) {
                         LinhaCheck(tr("ui.number"), vm.numerar, livre, vm::mudarNumerar)
                         LinhaCheck(tr("ui.keep"), vm.manter, livre, vm::mudarManter)
@@ -416,6 +459,7 @@ private fun Tela(vm: TelaViewModel, aoEscolherPasta: () -> Unit, aoBaixar: () ->
                         tr("ui.auto_share"),
                         vm.baixarAoCompartilhar, true, vm::mudarBaixarAoCompartilhar,
                     )
+                    LinhaCheck(tr("ui.check_versions"), vm.verificarVersoes, true, vm::mudarVerificarVersoes)
                 }
             }
 

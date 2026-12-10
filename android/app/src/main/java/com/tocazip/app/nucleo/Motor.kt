@@ -196,6 +196,9 @@ object Motor {
             if (cfg.modo == Modo.INDIVIDUAL) tr("log.start_single", "fmt" to cfg.formato.rotulo)
             else tr("log.start_mode", "mode" to cfg.modo.rotulo.lowercase(), "fmt" to cfg.formato.rotulo),
         )
+        if (cfg.afinacao != AFINACAO_PADRAO && cfg.formato != Formato.ORIGINAL) {
+            log(tr("log.tuning", "hz" to cfg.afinacao))
+        }
         val eventos = object : Eventos {
             override fun log(texto: String, nivel: NivelLog) = this@Motor.log(texto, nivel)
             override fun progressoGeral(feito: Int, total: Int) =

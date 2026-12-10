@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-10
+
+### Added
+- **Tuning (A4 reference pitch):** choose 432, 435, 438, 442, 444 or 446 Hz instead of the standard 440 Hz. The pitch changes, the speed does not. Useful to play along with an instrument tuned differently. Available for every format except "original" (it needs the audio to be converted).
+- **New-version check:** when TocaZip opens it asks GitHub for the latest release.
+  - **Android:** tap **Update** and the app downloads the APK for your phone and opens the installer (your settings are kept).
+  - **Windows/Linux:** TocaZip offers to open the download page.
+  - Can be turned off in Options.
+
 ## [1.0.1] - 2026-12-10
 
 ### Fixed

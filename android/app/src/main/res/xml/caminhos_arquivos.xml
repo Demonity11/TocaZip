@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files TocaZip shares with other apps: the downloaded update for the Android installer -->
+<paths>
+    <cache-path name="atualizacao" path="atualizacao/" />
+</paths>

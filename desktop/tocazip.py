@@ -13,6 +13,7 @@ import re
 import subprocess
 import sys
 import threading
+import webbrowser
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
@@ -88,6 +89,9 @@ class App(tk.Tk):
         self.var_pasta = tk.StringVar(value=pasta_padrao())
         self.formato = "mp3"            # key in n.FORMATOS
         self.qualidade = n.QUALIDADE_PADRAO
+        self.afinacao = n.AFINACAO_PADRAO
+        self.var_afinacao = tk.StringVar()
+        self.var_verificar_versoes = tk.BooleanVar(value=True)
         self.var_formato = tk.StringVar()   # label shown in the combobox
         self.var_qualidade = tk.StringVar()
         self.var_numerar = tk.BooleanVar(value=True)
@@ -101,6 +105,8 @@ class App(tk.Tk):
         self._carregar_config()
         self._montar_interface()
         self._verificar_dependencias()
+        if self.var_verificar_versoes.get():
+            threading.Thread(target=self._procurar_nova_versao, daemon=True).start()
         self.protocol("WM_DELETE_WINDOW", self._ao_fechar)
         self.after(100, self._processar_fila)
 
@@ -124,10 +130,13 @@ class App(tk.Tk):
         if m and m.group(0) in n.QUALIDADES:
             self.qualidade = m.group(0)
 
+        if c.get("afinacao") in n.AFINACOES:
+            self.afinacao = c["afinacao"]
         if c.get("modo") in MODOS:
             self.var_modo.set(c["modo"])
         for chave, var in (("numerar", self.var_numerar), ("manter", self.var_manter),
-                           ("usar_titulo", self.var_usar_titulo)):
+                           ("usar_titulo", self.var_usar_titulo),
+                           ("verificar_atualizacoes", self.var_verificar_versoes)):
             if isinstance(c.get(chave), bool):
                 var.set(c[chave])
         if isinstance(c.get("nome_links"), str) and c["nome_links"].strip():
@@ -142,6 +151,7 @@ class App(tk.Tk):
             "qualidade": self.qualidade, "modo": self.var_modo.get(),
             "numerar": self.var_numerar.get(), "manter": self.var_manter.get(),
             "usar_titulo": self.var_usar_titulo.get(), "nome_links": self._nome_links,
+            "afinacao": self.afinacao, "verificar_atualizacoes": self.var_verificar_versoes.get(),
         })
 
     def _definir_icone(self):
@@ -262,10 +272,21 @@ class App(tk.Tk):
         self.cmb_qualidade.grid(row=0, column=3, sticky="w", padx=6)
         self.cmb_qualidade.bind("<<ComboboxSelected>>", lambda e: self._qualidade_escolhida())
 
+        ttk.Label(opcoes, text=t("form.tuning")).grid(row=1, column=0, sticky="w", pady=(6, 0))
+        self.var_afinacao.set(n.rotulo_afinacao(self.afinacao))
+        self.cmb_afinacao = ttk.Combobox(opcoes, textvariable=self.var_afinacao, state="readonly",
+                                         values=[n.rotulo_afinacao(h) for h in n.AFINACOES], width=24)
+        self.cmb_afinacao.grid(row=1, column=1, sticky="w", padx=6, pady=(6, 0))
+        self.cmb_afinacao.bind("<<ComboboxSelected>>", lambda e: self._afinacao_escolhida())
+        ttk.Label(opcoes, text=t("form.tuning_hint"), style="Dica.TLabel", wraplength=300).grid(
+            row=1, column=2, columnspan=2, sticky="w", padx=(16, 0), pady=(6, 0))
+
         self.chk_numerar = ttk.Checkbutton(opcoes, text=t("form.number"), variable=self.var_numerar)
-        self.chk_numerar.grid(row=1, column=0, columnspan=4, sticky="w", pady=(8, 0))
+        self.chk_numerar.grid(row=2, column=0, columnspan=4, sticky="w", pady=(8, 0))
         self.chk_manter = ttk.Checkbutton(opcoes, text=t("form.keep"), variable=self.var_manter)
-        self.chk_manter.grid(row=2, column=0, columnspan=4, sticky="w")
+        self.chk_manter.grid(row=3, column=0, columnspan=4, sticky="w")
+        ttk.Checkbutton(opcoes, text=t("form.check_updates"), variable=self.var_verificar_versoes,
+                        command=self._salvar_config).grid(row=4, column=0, columnspan=4, sticky="w")
 
         # Buttons
         botoes = ttk.Frame(raiz)
@@ -419,9 +440,15 @@ class App(tk.Tk):
         self.qualidade = next((k for k in n.QUALIDADES if n.rotulo_qualidade(k) == rotulo),
                               n.QUALIDADE_PADRAO)
 
+    def _afinacao_escolhida(self):
+        rotulo = self.var_afinacao.get()
+        self.afinacao = next((h for h in n.AFINACOES if n.rotulo_afinacao(h) == rotulo), n.AFINACAO_PADRAO)
+
     def _atualizar_qualidade(self):
         codec = n.FORMATOS[self.formato][0]
         self.cmb_qualidade.configure(state="readonly" if codec in ("mp3", "m4a", "opus") else "disabled")
+        # Re-tuning needs the audio to be converted, so not for "original"
+        self.cmb_afinacao.configure(state="readonly" if codec else "disabled")
 
     def _enter(self, evento):
         if evento.widget is self.txt_links:  # Enter adds a new line there
@@ -517,6 +544,23 @@ class App(tk.Tk):
             self.log(t("log.deno_found", path=os.path.dirname(deno)))
         else:
             self.log(t("log.deno_missing"), "aviso")
+
+    # ------------------------------------------------------------------
+    # New TocaZip version (GitHub releases)
+    # ------------------------------------------------------------------
+    def _procurar_nova_versao(self):
+        info = n.verificar_nova_versao(VERSION)
+        if info:
+            self.fila.put(("nova_versao", info))
+
+    def _avisar_nova_versao(self, info: dict):
+        self.log(t("log.app_update", v=info["versao"], url=info["url"]), "ok")
+        notas = info["notas"].strip()
+        if len(notas) > 600:
+            notas = notas[:600].rsplit("\n", 1)[0] + "\n…"
+        if messagebox.askyesno(t("dlg.app_update.title"),
+                               t("dlg.app_update", v=info["versao"], atual=VERSION, notes=notas)):
+            webbrowser.open(info["url"])
 
     # ------------------------------------------------------------------
     # yt-dlp update (stored in the program's atualizacoes/ folder)
@@ -633,7 +677,8 @@ class App(tk.Tk):
         return n.Configuracao(
             url=url, nome_zip=nome_zip, pasta_destino=pasta, formato=self.formato,
             qualidade=self.qualidade, numerar=self.var_numerar.get(), manter_arquivos=manter,
-            modo=modo, links=links)
+            modo=modo, links=links,
+            afinacao=self.afinacao if n.FORMATOS[self.formato][0] else n.AFINACAO_PADRAO)
 
     def _iniciar(self):
         if self.thread and self.thread.is_alive():
@@ -650,6 +695,8 @@ class App(tk.Tk):
         self.var_item.set("")
         self.log("─" * 50)
         fmt = n.rotulo_formato(cfg.formato)
+        if cfg.afinacao != n.AFINACAO_PADRAO:
+            fmt += f", A = {cfg.afinacao} Hz"
         if cfg.modo == n.MODO_INDIVIDUAL:
             self.log(t("log.start_single", fmt=fmt, folder=cfg.pasta_destino))
         else:
@@ -685,6 +732,7 @@ class App(tk.Tk):
 
     def _modo_ocupado(self, ocupado: bool):
         estado = "disabled" if ocupado else "normal"
+        self.cmb_afinacao.configure(state="disabled" if ocupado else "readonly")
         for w in (self.ent_url, self.ent_pasta, self.btn_baixar, self.chk_titulo, self.btn_colar,
                   self.btn_limpar, self.btn_atualizar, self.btn_procurar, *self.radios_modo):
             w.configure(state=estado)
@@ -721,6 +769,8 @@ class App(tk.Tk):
                     self._finalizar(*dados)
                 elif tipo == "atualizacao":
                     self._fim_atualizacao(*dados)
+                elif tipo == "nova_versao":
+                    self._avisar_nova_versao(dados[0])
         except queue.Empty:
             pass
         self.after(100, self._processar_fila)

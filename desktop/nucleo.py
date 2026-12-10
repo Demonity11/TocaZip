@@ -37,6 +37,26 @@ QUALIDADES = ["320", "256", "192", "128"]  # kbps
 QUALIDADE_PADRAO = "192"
 
 
+# Tuning: reference pitch of the note A4. 440 Hz is the standard (no change).
+AFINACAO_PADRAO = 440
+AFINACOES = [432, 435, 438, 440, 442, 444, 446]
+
+
+def rotulo_afinacao(hz: int) -> str:
+    return t("tune.default") if hz == AFINACAO_PADRAO else f"{hz} Hz"
+
+
+def filtro_afinacao(hz: int) -> str | None:
+    """ffmpeg audio filter that re-tunes the song from A=440 Hz to A=hz while
+    keeping its speed: resample to a known rate, change the playback rate
+    (pitch AND speed), then undo the speed change with atempo."""
+    if hz == AFINACAO_PADRAO:
+        return None
+    base = 48000
+    taxa = round(base * hz / AFINACAO_PADRAO)
+    return f"aresample={base},asetrate={taxa},aresample={base},atempo={base / taxa:.6f}"
+
+
 def rotulo_formato(chave: str) -> str:
     return t("fmt.original") if chave == "original" else chave
 
@@ -483,6 +503,45 @@ def atualizar_ytdlp(eventos: "Eventos | None" = None) -> tuple[str, bool]:
     return ultima, True
 
 
+# --------------------------------------------------------------------------
+# New TocaZip versions (GitHub releases)
+# --------------------------------------------------------------------------
+
+API_ULTIMA_RELEASE = "https://api.github.com/repos/Demonity11/TocaZip/releases/latest"
+
+
+def versao_mais_nova(candidata: str, atual: str) -> bool:
+    """True if `candidata` (e.g. "v1.2.0") is newer than `atual` (e.g. "1.1.0")."""
+    a, b = _tupla_versao(candidata), _tupla_versao(atual)
+    return bool(a) and bool(b) and a > b
+
+
+def verificar_nova_versao(versao_atual: str, timeout: float = 10) -> dict | None:
+    """Asks GitHub for the latest release. Returns {"versao", "url", "notas"} when it
+    is newer than the running version, otherwise None. Network errors return None
+    (never bother the user because the check failed)."""
+    import json
+    import urllib.request
+
+    if not versao_atual or versao_atual == "dev":
+        return None
+    try:
+        req = urllib.request.Request(API_ULTIMA_RELEASE, headers={
+            "User-Agent": "TocaZip", "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            dados = json.load(r)
+    except Exception:  # noqa: BLE001
+        return None
+    tag = str(dados.get("tag_name") or "")
+    if dados.get("draft") or dados.get("prerelease") or not versao_mais_nova(tag, versao_atual):
+        return None
+    return {
+        "versao": tag.lstrip("v"),
+        "url": dados.get("html_url") or "https://github.com/Demonity11/TocaZip/releases/latest",
+        "notas": str(dados.get("body") or "")[:1500],
+    }
+
+
 def carregar_config() -> dict:
     import json
     try:
@@ -578,6 +637,7 @@ class Configuracao:
     manter_arquivos: bool = False  # manter a pasta com as músicas além do .zip
     modo: str = MODO_PLAYLIST
     links: list[tuple[str, str]] = field(default_factory=list)  # modo "vários links"
+    afinacao: int = AFINACAO_PADRAO  # A4 in Hz; needs conversion (ignored for "original")
 
 
 @dataclass
@@ -723,16 +783,25 @@ class Baixador:
         if local:
             opcoes["ffmpeg_location"] = local
 
+        filtro = filtro_afinacao(self.cfg.afinacao) if codec else None
         if codec is None:
             # Sem conversão: pega o melhor áudio disponível, preferindo m4a
             opcoes["format"] = "bestaudio[ext=m4a]/bestaudio/best"
         else:
-            if codec == "m4a":
+            if filtro and codec == "m4a":
+                # A filter needs re-encoding: start from a source that is NOT already
+                # AAC, otherwise yt-dlp just copies the audio and the filter fails.
+                opcoes["format"] = "bestaudio[acodec^=opus]/bestaudio[ext=webm]/bestaudio/best"
+            elif filtro and codec == "opus":
+                opcoes["format"] = "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/bestaudio/best"
+            elif codec == "m4a":
                 opcoes["format"] = "bestaudio[ext=m4a]/bestaudio/best"
             elif codec == "opus":
                 opcoes["format"] = "bestaudio[acodec=opus]/bestaudio/best"
             else:
                 opcoes["format"] = "bestaudio/best"
+            if filtro:
+                opcoes["postprocessor_args"] = {"extractaudio": ["-af", filtro]}
             pp = {"key": "FFmpegExtractAudio", "preferredcodec": codec}
             if codec in ("mp3", "m4a", "opus"):
                 pp["preferredquality"] = self.cfg.qualidade

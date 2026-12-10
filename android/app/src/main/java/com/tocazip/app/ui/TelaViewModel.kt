@@ -1,6 +1,7 @@
 package com.tocazip.app.ui
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -8,6 +9,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.tocazip.app.nucleo.AFINACAO_PADRAO
+import com.tocazip.app.nucleo.AFINACOES
+import com.tocazip.app.nucleo.Atualizador
 import com.tocazip.app.nucleo.Configuracao
 import com.tocazip.app.nucleo.ErroValidacao
 import com.tocazip.app.nucleo.Formato
@@ -15,6 +19,7 @@ import com.tocazip.app.nucleo.I18n
 import com.tocazip.app.nucleo.Modo
 import com.tocazip.app.nucleo.Motor
 import com.tocazip.app.nucleo.NivelLog
+import com.tocazip.app.nucleo.NovaVersao
 import com.tocazip.app.nucleo.Preferencias
 import com.tocazip.app.nucleo.QUALIDADES
 import com.tocazip.app.nucleo.contarLinks
@@ -30,6 +35,7 @@ import com.tocazip.app.nucleo.validarUrlPlaylist
 import com.tocazip.app.nucleo.validarUrlVideo
 import com.tocazip.app.servico.ServicoDownload
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -65,6 +71,16 @@ class TelaViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var atualizando by mutableStateOf(false)
         private set
+    var afinacao by mutableStateOf(prefs.afinacao)
+        private set
+    var verificarVersoes by mutableStateOf(prefs.verificarVersoes)
+        private set
+
+    /** Newer TocaZip found on GitHub (shown in a dialog), and its download progress. */
+    var novaVersao by mutableStateOf<NovaVersao?>(null)
+        private set
+    var progressoAtualizacaoApp by mutableStateOf<Int?>(null)
+        private set
     var aviso by mutableStateOf<Aviso?>(null)
 
     val contagem: Pair<Int, Int> by derivedStateOf { contarLinks(textoLinks) }
@@ -85,6 +101,61 @@ class TelaViewModel(app: Application) : AndroidViewModel(app) {
     fun mudarNumerar(v: Boolean) { numerar = v; prefs.numerar = v }
     fun mudarManter(v: Boolean) { manter = v; prefs.manter = v }
     fun mudarBaixarAoCompartilhar(v: Boolean) { baixarAoCompartilhar = v; prefs.baixarAoCompartilhar = v }
+    fun mudarAfinacao(hz: Int) { if (hz in AFINACOES) { afinacao = hz; prefs.afinacao = hz } }
+    fun mudarVerificarVersoes(v: Boolean) { verificarVersoes = v; prefs.verificarVersoes = v }
+
+    init {
+        // Look for a newer TocaZip on GitHub a moment after opening
+        if (prefs.verificarVersoes) {
+            viewModelScope.launch {
+                delay(2500)
+                val nova = withContext(Dispatchers.IO) { Atualizador.verificar(getApplication()) }
+                if (nova != null) {
+                    Motor.log(tr("log.app_update", "v" to nova.versao), NivelLog.OK)
+                    novaVersao = nova
+                }
+            }
+        }
+    }
+
+    fun dispensarNovaVersao() {
+        if (progressoAtualizacaoApp == null) novaVersao = null
+    }
+
+    /** Downloads the APK for this phone and opens the Android installer. */
+    fun atualizarApp(ctx: Context) {
+        val nova = novaVersao ?: return
+        if (progressoAtualizacaoApp != null) return
+        val url = nova.urlApk
+        if (url == null) {
+            Atualizador.abrirPagina(ctx, nova.urlPagina)
+            novaVersao = null
+            return
+        }
+        if (!Atualizador.podeInstalar(ctx)) {
+            aviso = Aviso(tr("app_upd.title", "v" to nova.versao), tr("app_upd.allow"))
+            Atualizador.abrirPermissaoInstalar(ctx)
+            return
+        }
+        progressoAtualizacaoApp = 0
+        viewModelScope.launch {
+            try {
+                val apk = withContext(Dispatchers.IO) {
+                    Atualizador.baixar(getApplication(), url) { pct ->
+                        viewModelScope.launch { progressoAtualizacaoApp = pct }
+                    }
+                }
+                progressoAtualizacaoApp = null
+                novaVersao = null
+                Atualizador.instalar(ctx, apk)
+            } catch (e: Exception) {
+                progressoAtualizacaoApp = null
+                val msg = tr("app_upd.failed", "msg" to traduzirErro(e.message ?: e.toString()))
+                Motor.log(msg, NivelLog.ERRO)
+                aviso = Aviso(tr("app_upd.title", "v" to nova.versao), msg)
+            }
+        }
+    }
 
     fun colar(texto: String) {
         val t = texto.trim()
@@ -174,6 +245,7 @@ class TelaViewModel(app: Application) : AndroidViewModel(app) {
                 formato = formato, qualidade = qualidade,
                 numerar = numerar, manterArquivos = manter && modo != Modo.INDIVIDUAL,
                 pastaUri = pastaUri,
+                afinacao = if (formato == Formato.ORIGINAL) AFINACAO_PADRAO else afinacao,
             )
         } catch (e: ErroValidacao) {
             aviso = Aviso(etapa, e.message.orEmpty())

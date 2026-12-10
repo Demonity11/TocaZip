@@ -102,17 +102,23 @@ class Baixador(
             addOption("--retries", 5)
             addOption("--fragment-retries", 5)
             addOption("--socket-timeout", 30)
+            val filtro = if (f.codec != null) filtroAfinacao(cfg.afinacao) else null
             if (f.codec == null) {
                 addOption("-f", "bestaudio[ext=m4a]/bestaudio/best")
             } else {
                 addOption(
                     "-f",
-                    when (f) {
-                        Formato.M4A -> "bestaudio[ext=m4a]/bestaudio/best"
-                        Formato.OPUS -> "bestaudio[acodec=opus]/bestaudio/best"
+                    when {
+                        // A filter needs re-encoding: never start from the same codec,
+                        // otherwise yt-dlp just copies the audio and the filter fails
+                        filtro != null && f == Formato.M4A -> "bestaudio[acodec^=opus]/bestaudio[ext=webm]/bestaudio/best"
+                        filtro != null && f == Formato.OPUS -> "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/bestaudio/best"
+                        f == Formato.M4A -> "bestaudio[ext=m4a]/bestaudio/best"
+                        f == Formato.OPUS -> "bestaudio[acodec=opus]/bestaudio/best"
                         else -> "bestaudio/best"
                     },
                 )
+                if (filtro != null) addOption("--postprocessor-args", "ExtractAudio:-af $filtro")
                 addOption("-x")
                 addOption("--audio-format", f.codec)
                 addOption("--audio-quality", if (f.aceitaQualidade) "${cfg.qualidade}K" else "0")
